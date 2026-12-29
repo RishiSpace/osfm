@@ -23,6 +23,7 @@ static hstring W(const std::string& s) { return hstring(osfm::net::ToWide(s)); }
 
 MainWindow::MainWindow() {
     InitializeComponent();
+    if (GetEnvironmentVariableW(L"OSFM_CI_UI_ONLY", nullptr, 0)) return;
     osfm::log::Init(L"OSFM-Client.log");
     osfm::log::SetUiSink([this](const std::string& line) {
         DispatcherQueue().TryEnqueue([this, line] {

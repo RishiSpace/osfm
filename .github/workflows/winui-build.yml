@@ -99,7 +99,35 @@ jobs:
           Pop-Location
           Get-ChildItem dist/osfm-*.exe, dist/SHA256SUMS.txt | Format-Table Name, Length
 
+      - name: Check WinUI startup
+        run: |
+          $env:OSFM_CI_UI_ONLY = '1'
+          $failed = $false
+          foreach ($role in 'server','client') {
+            foreach ($dir in 'dist',"dist/$role-bundle") {
+              $path = (Resolve-Path "$dir/osfm-$role.exe").Path
+              $folder = Split-Path $path
+              $deps = (Get-ChildItem $folder -File | Where-Object { $_.Extension -in '.pri','.dll','.xbf' } | ForEach-Object Name) -join ','
+              Write-Output "::warning::$dir contains $deps"
+              $child = Start-Process -FilePath $path -WorkingDirectory $folder -PassThru
+              try {
+                if ($child.WaitForExit(6500)) {
+                  Write-Output ("::warning::{0} {1} exited with 0x{2:X8}" -f $dir,$role,$child.ExitCode)
+                  if ($dir -ne 'dist') { $failed = $true }
+                } else {
+                  $child.Refresh()
+                  Write-Output "::warning::$dir $role running, window $($child.MainWindowHandle) $($child.MainWindowTitle)"
+                  if ($dir -ne 'dist' -and !$child.MainWindowHandle) { $failed = $true }
+                }
+              } finally {
+                if (!$child.HasExited) { $child.Kill(); $child.WaitForExit() }
+              }
+            }
+          }
+          if ($failed) { throw 'The bundled apps did not both open windows' }
+
       - name: Upload build artifacts (PRs + debugging)
+        if: false
         uses: actions/upload-artifact@v4
         with:
           name: osfm-winui-x64

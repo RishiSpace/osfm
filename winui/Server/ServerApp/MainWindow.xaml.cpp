@@ -32,6 +32,7 @@ static std::string N(const hstring& h) { return osfm::net::ToNarrow(std::wstring
 
 MainWindow::MainWindow() {
     InitializeComponent();
+    if (GetEnvironmentVariableW(L"OSFM_CI_UI_ONLY", nullptr, 0)) return;
 
     osfm::log::Init(L"OSFM-Server.log");
     osfm::log::SetUiSink([this](const std::string& line) {
