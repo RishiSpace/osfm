@@ -53,11 +53,11 @@ jobs:
           }
           foreach ($app in 'ClientApp','ServerApp') {
             $root = if ($app -eq "ClientApp") { "winui/Client/ClientApp" } else { "winui/Server/ServerApp" }
-            $files = Get-ChildItem $root -Recurse -File -Filter '*.g.*' | Where-Object { $_.Name -match '^(App|MainWindow|XamlTypeInfo|module).*\.(cpp|h|hpp)$' }
-            $names = ($files | ForEach-Object Name) -join ', '
+            $files = Get-ChildItem $root,"winui/x64/Release/obj/$app" -Recurse -File -Filter '*.g.*' | Where-Object { $_.Name -match '^(MainWindow|XamlTypeInfo|XamlBindingInfo).*\.(cpp|h|hpp)$' }
+            $names = ($files | ForEach-Object { $_.FullName.Replace($env:GITHUB_WORKSPACE, ".") }) -join ', '
             Write-Output "::warning::$app generated $names"
             foreach ($f in $files) {
-              $hits = (Select-String -Path $f.FullName -Pattern 'wWinMain|InitializeComponent|GetBindingConnector|AppT<|App_base|#include .*\.g\.hpp' | Select-Object -First 6 | ForEach-Object { $_.Line.Trim() }) -join ' '
+              $hits = (Select-String -Path $f.FullName -Pattern 'InitializeComponent|GetBindingConnector|MainWindowT|#include .*\.g\.hpp' | Select-Object -First 6 | ForEach-Object { $_.Line.Trim() }) -join ' '
               if ($hits) { Write-Output "::warning::$($f.Name) $hits" }
             }
           }
