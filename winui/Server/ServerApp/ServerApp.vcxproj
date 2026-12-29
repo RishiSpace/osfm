@@ -115,6 +115,6 @@
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets"/>
   <ItemGroup Label="NuGet Packages">
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.5.240627000"/>
-    <PackageReference Include="Microsoft.Windows.CppWinRT" Version="2.0.240405001"/>
+    <PackageReference Include="Microsoft.Windows.CppWinRT" Version="2.0.240405.15"/>
   </ItemGroup>
 </Project>

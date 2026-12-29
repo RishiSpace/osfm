@@ -1,47 +1,11 @@
-name: Build WinUI3 (windows-2022) + Release EXEs
-
-# Builds OsfmCore + ServerApp + ClientApp and publishes osfm-server.exe /
-# osfm-client.exe to GitHub Releases. Runner is pinned to windows-2022:
-# template-faithful WinUI 3 unpackaged apps need ApplicationType=Windows
-# Store + UseWinUI (drives XAML .g.h codegen), which requires the UWP C++
-# toolset that only windows-2022 still ships (windows-latest = VS18 without
-# it -> MSB8020). The apps remain unpackaged EXEs (WindowsPackageType None).
-#
-# Triggers:
-#   - push of a version tag  (v*  -> creates/updates that Release)
-#   - manual dispatch        (creates/updates `winui-latest` or the chosen tag)
-#   - main-branch pushes + PRs touching winui/** (compile check only, no upload)
-#
-# Design notes (per ~/LLMG/opt_guide.md + security_checklist.md):
-#   - Least privilege: GITHUB_TOKEN gets contents:write only (needed for Releases).
-#   - No secrets in the workflow; no PII in logs (build output only).
-#   - MSBuild warnings are surfaced but fail the job only on errors (/warnaserror-).
-#   - Release assets are checksummed (SHA256SUMS.txt) so downloads are verifiable.
+name: WinUI build check
 
 on:
   push:
-    tags:
-      - "v*"
-    branches:
-      - main
-    paths:
-      - "winui/**"
-      - ".github/workflows/winui-build.yml"
-  pull_request:
-    branches:
-      - main
-    paths:
-      - "winui/**"
-      - ".github/workflows/winui-build.yml"
-  workflow_dispatch:
-    inputs:
-      release_tag:
-        description: "Release tag to publish to (default: winui-latest)"
-        required: false
-        default: "winui-latest"
+    branches: [ci/osfm-winui-check]
 
 permissions:
-  contents: write # required to create/update Releases
+  contents: read
 
 env:
   SOLUTION: winui/OSFM-Net.sln
@@ -66,54 +30,27 @@ jobs:
 
       - name: Restore NuGet (PackageReference)
         # C++ PackageReference restore via MSBuild (no nuget.exe/packages.config needed)
-        run: msbuild $env:SOLUTION /t:Restore /p:Configuration=$env:CONFIG /p:Platform=$env:PLATFORM /v:minimal
+        run: msbuild $env:SOLUTION /fl "/flp:logfile=errors.log;errorsonly" /t:Restore /p:Configuration=$env:CONFIG /p:Platform=$env:PLATFORM /v:minimal
 
       - name: Build solution (Release|x64)
         run: >
-          msbuild $env:SOLUTION
+          msbuild $env:SOLUTION /fl "/flp:logfile=errors.log;errorsonly"
           /p:Configuration=$env:CONFIG
           /p:Platform=$env:PLATFORM
           /m /v:minimal
           /p:AppxPackage=false
           /p:WindowsAppSDKSelfContained=true
 
-      - name: Dump codegen forensics (App_base hunt)
-        if: always()
+      - name: Report MSBuild errors
+        if: failure()
         run: |
-          $ErrorActionPreference = 'Continue'
-          foreach ($app in 'ServerApp','ClientApp') {
-            $proj = if ($app -eq 'ServerApp') { 'winui/Server/ServerApp' } else { 'winui/Client/ClientApp' }
-            $gen = Join-Path $proj 'Generated Files'
-            Write-Host "===== $app : Generated Files tree ====="
-            if (Test-Path $gen) { Get-ChildItem $gen -Recurse -File | Select-Object FullName, Length | Format-Table -AutoSize }
-            else { Write-Host "NO Generated Files dir under $proj" }
-            Write-Host "===== $app : App.xaml.g.h (first 40 lines) ====="
-            $gh = Join-Path $gen 'App.xaml.g.h'
-            if (Test-Path $gh) { Get-Content $gh -TotalCount 40 } else { Write-Host "MISSING: $gh" }
-            Write-Host "===== $app : grep App_base across Generated Files ====="
-            if (Test-Path $gen) { Get-ChildItem $gen -Recurse -File | Select-String -Pattern 'struct App_base|using App_base' | Select-Object Path, LineNumber, Line | Format-Table -AutoSize -Wrap }
-            Write-Host "===== $app : sources/App.h (cppwinrt impl stub) ====="
-            $stub = Join-Path $gen 'sources\App.h'
-            if (Test-Path $stub) { Get-Content $stub } else { Write-Host "MISSING: $stub" }
-            Write-Host "===== $app : App.g.h FULL (declares App_base?) ====="
-            $agh = Join-Path $gen 'App.g.h'
-            if (Test-Path $agh) { Get-Content $agh } else { Write-Host "MISSING: $agh" }
-            Write-Host "===== $app : XamlTypeInfo.g.cpp head (includes) ====="
-            $xti = Join-Path $gen 'XamlTypeInfo.g.cpp'
-            if (Test-Path $xti) { Get-Content $xti -TotalCount 60 } else { Write-Host "MISSING: $xti" }
-            Write-Host "===== $app : XamlTypeInfo.g.cpp failing region ====="
-            if (Test-Path $xti) {
-              $lines = Get-Content $xti
-              $lo = [Math]::Max(0, 240 - 1); $hi = [Math]::Min($lines.Count - 1, 300 - 1)
-              if ($lines.Count -lt 240) { $lo = 0; $hi = $lines.Count - 1 }
-              for ($i = $lo; $i -le $hi; $i++) { '{0,5}: {1}' -f ($i + 1), $lines[$i] }
+          if (Test-Path errors.log) {
+            $lines = Get-Content errors.log | Where-Object { $_ -match 'error ' } | Select-Object -Unique -First 10
+            foreach ($line in $lines) {
+              $msg = $line.Replace($env:GITHUB_WORKSPACE, '.').Replace('%','%25')
+              Write-Output "::error::$msg"
             }
-            Write-Host "===== $app : winrt projection headers listing ====="
-            $w = Join-Path $gen 'winrt'
-            if (Test-Path $w) { Get-ChildItem $w -File | Select-Object Name, Length | Format-Table -AutoSize }
-            else { Write-Host "NO winrt dir under $gen" }
           }
-
       - name: Locate + stage EXEs
         id: stage
         run: |
@@ -154,28 +91,3 @@ jobs:
             dist/osfm-client.exe
             dist/SHA256SUMS.txt
           retention-days: 14
-
-      - name: Resolve release tag
-        id: tag
-        run: |
-          if ('${{ github.ref_type }}' -eq 'tag') {
-            "tag=${{ github.ref_name }}" >> $env:GITHUB_OUTPUT
-          } elseif ('${{ inputs.release_tag }}' -ne '') {
-            "tag=${{ inputs.release_tag }}" >> $env:GITHUB_OUTPUT
-          } else {
-            "tag=winui-latest" >> $env:GITHUB_OUTPUT
-          }
-
-      - name: Publish to GitHub Release
-        # Compile-only on PRs and main-branch pushes; publish on tags + dispatch.
-        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ steps.tag.outputs.tag }}
-          name: OSFM-Net WinUI3 (${{ steps.tag.outputs.tag }})
-          prerelease: ${{ steps.tag.outputs.tag == 'winui-latest' }}
-          generate_release_notes: true
-          files: |
-            dist/osfm-server.exe
-            dist/osfm-client.exe
-            dist/SHA256SUMS.txt

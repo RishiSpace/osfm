@@ -56,8 +56,7 @@ static void Emit(const char* lvl, const std::string& msg) {
 void Init(const std::wstring& filePath) {
     std::lock_guard<std::mutex> lk(g_mutex);
     if (g_file.is_open()) g_file.close();
-    // MSVC's wofstream::open takes (const wchar_t*) — pass c_str() directly.
-    g_file.open(filePath.c_str(), std::ios::app);
+    g_file.open(std::filesystem::path(filePath), std::ios::app);
 }
 
 void SetUiSink(Sink sink) {
