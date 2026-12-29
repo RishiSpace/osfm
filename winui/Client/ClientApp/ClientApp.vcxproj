@@ -43,7 +43,7 @@
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props"/>
   <ItemDefinitionGroup>
     <ClCompile>
-      <AdditionalIncludeDirectories>$(IntDir);$(ProjectDir)Generated Files;$(ProjectDir);$(SolutionDir)Common\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)Generated Files;$(ProjectDir);$(SolutionDir)Common\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>_WIN32_WINNT=0x0A00;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
@@ -73,7 +73,10 @@
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="App.xaml.cpp"/>
-    <ClCompile Include="MainWindow.xaml.cpp"/>
+    <ClCompile Include="MainWindow.xaml.cpp">
+      <!-- MainWindow.xaml.g.hpp is emitted during the second XAML pass. -->
+      <CompilerIteration>XamlGenerated</CompilerIteration>
+    </ClCompile>
     <!-- Engine TU skips the app PCH (no pch.h include; else C1010). -->
     <ClCompile Include="ClientEngine.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
