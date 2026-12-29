@@ -6,7 +6,7 @@
 
 #include "pch.h"
 #include "MainWindow.xaml.h"
-// Template-verbatim: guarded generated TU (emitted for IDL-backed pages).
+#include "MainWindow.xaml.g.hpp"
 #if __has_include("MainWindow.g.cpp")
 #include "MainWindow.g.cpp"
 #endif

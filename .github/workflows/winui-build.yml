@@ -52,8 +52,8 @@ jobs:
             }
           }
           foreach ($app in 'ClientApp','ServerApp') {
-            $root = "winui/x64/Release/obj/$app"
-            $files = Get-ChildItem $root -Recurse -File -Filter '*.g.*' | Where-Object { $_.Name -match '^(App|MainWindow|XamlTypeInfo|module)' }
+            $root = if ($app -eq "ClientApp") { "winui/Client/ClientApp" } else { "winui/Server/ServerApp" }
+            $files = Get-ChildItem $root -Recurse -File -Filter '*.g.*' | Where-Object { $_.Name -match '^(App|MainWindow|XamlTypeInfo|module).*\.(cpp|h|hpp)$' }
             $names = ($files | ForEach-Object Name) -join ', '
             Write-Output "::warning::$app generated $names"
             foreach ($f in $files) {
