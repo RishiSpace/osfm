@@ -2,7 +2,6 @@
 
 #include "pch.h"
 #include "App.xaml.h"
-// AppT is fully defined by App.xaml.g.h from the Application root in App.xaml.
 #include "MainWindow.xaml.h"
 
 using namespace winrt;
@@ -18,11 +17,3 @@ void App::OnLaunched(LaunchActivatedEventArgs const&) {
 }
 
 } // namespace winrt::OSFM::ClientApp::implementation
-
-// Unpackaged WinAppSDK entry point: Application::Start calls OnLaunched.
-int __stdcall wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
-    winrt::init_apartment(winrt::apartment_type::single_threaded);
-    ::winrt::Microsoft::UI::Xaml::Application::Start(
-        [](auto&&) { ::winrt::make<::winrt::OSFM::ClientApp::implementation::App>(); });
-    return 0;
-}

@@ -81,7 +81,7 @@
     <!-- App.idl + MainWindow.idl (see ServerApp.vcxproj note). -->
     <Midl Include="App.idl"/>
     <Midl Include="MainWindow.idl"/>
-    <Page Include="App.xaml"/>
+    <ApplicationDefinition Include="App.xaml"/>
     <Page Include="MainWindow.xaml"/>
     <Manifest Include="app.manifest"/>
     <AppxManifest Include="Package.appxmanifest"/>

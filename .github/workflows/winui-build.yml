@@ -51,6 +51,16 @@ jobs:
               Write-Output "::error::$msg"
             }
           }
+          foreach ($app in 'ClientApp','ServerApp') {
+            $root = "winui/x64/Release/obj/$app"
+            $files = Get-ChildItem $root -Recurse -File -Filter '*.g.*' | Where-Object { $_.Name -match '^(App|MainWindow|XamlTypeInfo|module)' }
+            $names = ($files | ForEach-Object Name) -join ', '
+            Write-Output "::warning::$app generated $names"
+            foreach ($f in $files) {
+              $hits = (Select-String -Path $f.FullName -Pattern 'wWinMain|InitializeComponent|GetBindingConnector|AppT<|App_base|#include .*\.g\.hpp' | Select-Object -First 6 | ForEach-Object { $_.Line.Trim() }) -join ' '
+              if ($hits) { Write-Output "::warning::$($f.Name) $hits" }
+            }
+          }
       - name: Locate + stage EXEs
         id: stage
         run: |

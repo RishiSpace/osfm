@@ -107,7 +107,7 @@
          the XAML .g.h derives from it. -->
     <Midl Include="App.idl"/>
     <Midl Include="MainWindow.idl"/>
-    <Page Include="App.xaml"/>
+    <ApplicationDefinition Include="App.xaml"/>
     <Page Include="MainWindow.xaml"/>
     <Manifest Include="app.manifest"/>
     <AppxManifest Include="Package.appxmanifest"/>
