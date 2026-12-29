@@ -67,6 +67,11 @@ jobs:
         id: stage
         run: |
           $ErrorActionPreference = 'Stop'
+          trap {
+            Write-Output "::error::$($_.Exception.Message.Replace($env:GITHUB_WORKSPACE,'.'))"
+            Get-ChildItem winui/x64 -Filter '*.exe' -Recurse | ForEach-Object { Write-Output "::warning::$($_.FullName.Replace($env:GITHUB_WORKSPACE,'.'))" }
+            exit 1
+          }
           # Expected outputs given OutDir in the vcxproj files:
           $serverDir = "winui/x64/$env:CONFIG/ServerApp"
           $clientDir = "winui/x64/$env:CONFIG/ClientApp"
@@ -76,7 +81,7 @@ jobs:
           if (-not $clientExe) { throw "ClientApp.exe not found under $clientDir" }
           Write-Host "Server: $($serverExe.FullName)"
           Write-Host "Client: $($clientExe.FullName)"
-          New-Item -ItemType Directory -Force dist | Out-Null
+          New-Item -ItemType Directory -Force -Path dist/server-bundle, dist/client-bundle | Out-Null
           # Ship the exe plus its adjacent runtime DLLs (self-contained WinAppSDK).
           Copy-Item "$($serverExe.DirectoryName)\*" dist/server-bundle/ -Recurse -Force
           Copy-Item "$($clientExe.DirectoryName)\*" dist/client-bundle/ -Recurse -Force
